@@ -12,6 +12,7 @@ from PIL import Image  # noqa: E402
 from livecheck import config  # noqa: E402
 from livecheck.train import CropDataset, build_loaders, build_model, build_transforms, fit  # noqa: E402
 
+
 @pytest.mark.parametrize("name", config.MODEL_NAMES)
 def test_build_model_outputs_one_logit_per_image(name: str) -> None:
     model = build_model(name, pretrained=False).eval()
