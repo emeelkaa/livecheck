@@ -10,8 +10,7 @@ torch = pytest.importorskip("torch")
 from PIL import Image  # noqa: E402
 
 from livecheck import config  # noqa: E402
-from livecheck.train import CropDataset, build_model, build_transforms  # noqa: E402
-
+from livecheck.train import CropDataset, build_loaders, build_model, build_transforms, fit  # noqa: E402
 
 @pytest.mark.parametrize("name", config.MODEL_NAMES)
 def test_build_model_outputs_one_logit_per_image(name: str) -> None:
@@ -33,3 +32,23 @@ def test_crop_dataset_returns_normalised_tensor_and_label(tmp_path: Path) -> Non
     image, label = dataset[0]
     assert image.shape == (3, config.INPUT_SIZE, config.INPUT_SIZE)
     assert label.item() == 1.0
+
+
+def test_fit_saves_checkpoints_and_resumes(tmp_path: Path) -> None:
+    crops_dir = tmp_path / "crops"
+    crops_dir.mkdir()
+    rows = []
+    for split in ("train", "val", "test"):
+        for i in range(4):
+            name = f"{split}_{i}.jpg"
+            Image.new("RGB", (32, 32), color=(i * 60, 80, 60)).save(crops_dir / name)
+            rows.append({"crop_path": name, "split": split, "is_spoof": i % 2})
+    loaders = build_loaders(pd.DataFrame(rows), crops_dir, batch_size=2, num_workers=0)
+    run_dir = tmp_path / "run"
+
+    history = fit("resnet18", loaders, run_dir, epochs=1, pretrained=False, device=torch.device("cpu"))
+    assert len(history) == 1
+    assert {p.name for p in run_dir.iterdir()} == {"best.pt", "last.pt", "history.csv"}
+
+    history = fit("resnet18", loaders, run_dir, epochs=2, pretrained=False, device=torch.device("cpu"))
+    assert history["epoch"].tolist() == [0, 1]

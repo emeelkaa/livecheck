@@ -1,16 +1,20 @@
-"""Liveness model training: dataset, transforms, model builder and data loaders."""
+"""Liveness model training: dataset, transforms, model builder, data loaders and a resumable training loop."""
 
+import random
+import time
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import torch
 from PIL import Image
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 from torchvision import models, transforms
+from tqdm.auto import tqdm
 
-from livecheck import config
+from livecheck import config, metrics
 
 
 class CropDataset(Dataset):
@@ -82,3 +86,134 @@ def build_loaders(
 def count_parameters(model: nn.Module) -> int:
     """Number of trainable parameters."""
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+
+# ---------------------------------------------------------------- training loop
+
+
+def set_seed(seed: int) -> None:
+    """Seed Python, NumPy and PyTorch so runs are repeatable."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+
+
+def train_one_epoch(
+    model: nn.Module,
+    loader: DataLoader,
+    optimizer: torch.optim.Optimizer,
+    scaler: torch.amp.GradScaler,
+    device: torch.device,
+) -> float:
+    """Run one pass over the training data and return the mean loss."""
+    model.train()
+    loss_fn = nn.BCEWithLogitsLoss()
+    total_loss, n_images = 0.0, 0
+    for images, labels in tqdm(loader, desc="train", leave=False):
+        images = images.to(device, non_blocking=True)
+        labels = labels.to(device, non_blocking=True)
+        optimizer.zero_grad(set_to_none=True)
+        with torch.autocast(device_type=device.type, enabled=device.type == "cuda"):
+            logits = model(images).squeeze(1)
+            loss = loss_fn(logits, labels)
+        scaler.scale(loss).backward()
+        scaler.step(optimizer)
+        scaler.update()
+        total_loss += loss.item() * len(labels)
+        n_images += len(labels)
+    return total_loss / n_images
+
+
+@torch.no_grad()
+def predict(model: nn.Module, loader: DataLoader, device: torch.device) -> np.ndarray:
+    """Spoof probability (sigmoid of the logit) for every image in the loader, in loader order."""
+    model.eval()
+    scores = []
+    for images, _ in loader:
+        with torch.autocast(device_type=device.type, enabled=device.type == "cuda"):
+            logits = model(images.to(device, non_blocking=True)).squeeze(1)
+        scores.append(torch.sigmoid(logits.float()).cpu().numpy())
+    return np.concatenate(scores)
+
+
+def _save_atomically(obj: object, path: Path) -> None:
+    """Save to a temporary file first, so a crash mid-save never leaves a broken checkpoint."""
+    tmp_path = path.with_suffix(".tmp")
+    torch.save(obj, tmp_path)
+    tmp_path.replace(path)
+
+
+def fit(
+    model_name: str,
+    loaders: dict[str, DataLoader],
+    run_dir: Path,
+    epochs: int = config.EPOCHS,
+    learning_rate: float = config.LEARNING_RATE,
+    weight_decay: float = config.WEIGHT_DECAY,
+    seed: int = config.SEED,
+    pretrained: bool = True,
+    device: torch.device | None = None,
+) -> pd.DataFrame:
+    """Train one model, checkpointing every epoch to run_dir; resumes from run_dir/last.pt if it exists.
+
+    Saves best.pt (weights with the highest validation AUC), last.pt (full state for resuming)
+    and history.csv (one row per epoch). Returns the history.
+    """
+    device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    run_dir.mkdir(parents=True, exist_ok=True)
+    set_seed(seed)
+
+    model = build_model(model_name, pretrained=pretrained).to(device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+    scaler = torch.amp.GradScaler(device.type, enabled=device.type == "cuda")
+
+    history: list[dict] = []
+    start_epoch, best_auc = 0, -1.0
+    last_path = run_dir / "last.pt"
+    if last_path.exists():
+        state = torch.load(last_path, map_location=device, weights_only=False)
+        model.load_state_dict(state["model"])
+        optimizer.load_state_dict(state["optimizer"])
+        scheduler.load_state_dict(state["scheduler"])
+        scaler.load_state_dict(state["scaler"])
+        start_epoch, best_auc, history = state["epoch"] + 1, state["best_auc"], state["history"]
+        print(f"Resuming {model_name} from epoch {start_epoch} (best val AUC so far {best_auc:.4f})")
+
+    val_labels = np.array(loaders["val"].dataset.labels)
+    for epoch in range(start_epoch, epochs):
+        started = time.time()
+        train_loss = train_one_epoch(model, loaders["train"], optimizer, scaler, device)
+        val = metrics.summarize(val_labels, predict(model, loaders["val"], device), threshold=0.5)
+        row = {
+            "epoch": epoch,
+            "train_loss": train_loss,
+            "val_auc": val["auc"],
+            "val_acer_at_0.5": val["acer"],
+            "learning_rate": scheduler.get_last_lr()[0],
+            "seconds": time.time() - started,
+        }
+        scheduler.step()
+        history.append(row)
+
+        if val["auc"] > best_auc:
+            best_auc = val["auc"]
+            _save_atomically(model.state_dict(), run_dir / "best.pt")
+        state = {
+            "model": model.state_dict(),
+            "optimizer": optimizer.state_dict(),
+            "scheduler": scheduler.state_dict(),
+            "scaler": scaler.state_dict(),
+            "epoch": epoch,
+            "best_auc": best_auc,
+            "history": history,
+        }
+        _save_atomically(state, last_path)
+        pd.DataFrame(history).to_csv(run_dir / "history.csv", index=False)
+        print(
+            f"{model_name} epoch {epoch + 1}/{epochs}: loss {train_loss:.4f}, "
+            f"val AUC {val['auc']:.4f}, val ACER@0.5 {val['acer']:.4f}, {row['seconds']:.0f}s"
+        )
+
+    return pd.DataFrame(history)

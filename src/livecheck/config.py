@@ -27,6 +27,9 @@ IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 BATCH_SIZE = 64
 NUM_WORKERS = 2  # Colab gives 2 CPU cores
+EPOCHS = 10
+LEARNING_RATE = 1e-4  # AdamW, cosine decay to zero over EPOCHS
+WEIGHT_DECAY = 1e-4
 
 # Layout of the CelebA-Spoof archive
 PART_GLOB = "CelebA_Spoof.zip.*"
@@ -83,3 +86,8 @@ class ProjectPaths:
     def local_crops_dir(self) -> Path:
         """Unzipped crops on local disk, used for training."""
         return self.local_root / "crops"
+
+    @property
+    def runs_dir(self) -> Path:
+        """One folder per training run (checkpoints and history), kept on Drive so runs survive resets."""
+        return self.output_dir / "runs"
