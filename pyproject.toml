@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "livecheck"
+version = "0.1.0"
+description = "Face liveness and verification service: anti-spoofing CNN, OpenCV quality checks, FastAPI, Docker, ONNX"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Emil Kim" }]
+dependencies = ["numpy", "pandas", "pillow"]
+
+[project.optional-dependencies]
+train = ["torch", "torchvision", "scikit-learn", "matplotlib", "tqdm"]
+service = ["fastapi", "uvicorn[standard]", "python-multipart", "pydantic>=2", "onnxruntime", "opencv-python-headless"]
+dev = ["pytest", "ruff", "httpx"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
