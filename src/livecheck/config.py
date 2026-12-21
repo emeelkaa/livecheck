@@ -20,6 +20,14 @@ CROP_SIZE = 224           # output crop size in pixels
 JPEG_QUALITY = 95
 CHUNK_SIZE = 2_000        # crops per output zip
 
+# Liveness model training
+MODEL_NAMES = ("mobilenet_v3_large", "resnet18")  # ImageNet-pretrained backbones to compare
+INPUT_SIZE = 224  # model input side in pixels
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
+BATCH_SIZE = 64
+NUM_WORKERS = 2  # Colab gives 2 CPU cores
+
 # Layout of the CelebA-Spoof archive
 PART_GLOB = "CelebA_Spoof.zip.*"
 ZIP_ROOT = "CelebA_Spoof"
