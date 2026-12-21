@@ -13,6 +13,8 @@ from livecheck.data import (
     assign_subject_splits,
     crop_around_box,
     crop_paths,
+    extract_crops,
+    find_missing_crops,
     sample_balanced,
     scale_box,
 )
@@ -81,3 +83,19 @@ def test_multipart_file_reads_a_zip_split_into_parts(tmp_path: Path) -> None:
     with zipfile.ZipFile(MultiPartFile(parts)) as archive:
         assert archive.namelist() == ["a.txt", "b.txt"]
         assert archive.read("b.txt") == b"world " * 200
+
+
+def test_extract_crops_unzips_every_chunk_and_reports_missing(tmp_path: Path) -> None:
+    zip_dir = tmp_path / "drive"
+    zip_dir.mkdir()
+    for i, name in enumerate(["train/1_a.jpg", "test/2_b.jpg"]):
+        with zipfile.ZipFile(zip_dir / f"crops_{i:02d}.zip", "w") as crops_zip:
+            crops_zip.writestr(name, b"jpeg bytes")
+
+    dest_dir = tmp_path / "local" / "crops"
+    assert extract_crops(zip_dir, dest_dir) == 2
+    assert (dest_dir / "train" / "1_a.jpg").exists()
+    assert list((tmp_path / "local").glob("*.zip")) == []
+
+    subset = pd.DataFrame({"crop_path": ["train/1_a.jpg", "test/2_b.jpg", "val/3_c.jpg"]})
+    assert find_missing_crops(subset, dest_dir) == ["val/3_c.jpg"]

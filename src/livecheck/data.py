@@ -268,3 +268,25 @@ def verify_crops(subset: pd.DataFrame, out_dir: Path) -> pd.DataFrame:
     box_info = pd.concat([pd.read_csv(p) for p in sorted(out_dir.glob("crops_*.csv"))], ignore_index=True)
     subset = subset.drop(columns=["box_found"], errors="ignore")
     return subset.merge(box_info, on="crop_path", how="left")
+
+
+# ---------------------------------------------------------------- preparing crops for training
+
+
+def extract_crops(zip_dir: Path, dest_dir: Path) -> int:
+    """Copy each crop zip to local disk, unzip it into dest_dir, and return the number of files extracted."""
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    n_files = 0
+    for zip_path in tqdm(sorted(zip_dir.glob("crops_*.zip")), desc="unzipping"):
+        local_zip = dest_dir.parent / zip_path.name
+        shutil.copy(zip_path, local_zip)
+        with zipfile.ZipFile(local_zip) as crops_zip:
+            crops_zip.extractall(dest_dir)
+            n_files += len(crops_zip.namelist())
+        local_zip.unlink()
+    return n_files
+
+
+def find_missing_crops(subset: pd.DataFrame, crops_dir: Path) -> list[str]:
+    """Return the crop paths in the subset that don't exist in crops_dir."""
+    return [p for p in subset["crop_path"] if not (crops_dir / p).exists()]

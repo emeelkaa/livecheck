@@ -49,6 +49,7 @@ class ProjectPaths:
     """Paths on Google Drive, as mounted in Colab."""
 
     drive_root: Path = Path("/content/drive/MyDrive")
+    local_root: Path = Path("/content/local")  # fast Colab disk; wiped when the runtime resets
 
     @property
     def dataset_parts_dir(self) -> Path:
@@ -69,3 +70,8 @@ class ProjectPaths:
     def crops_zip_dir(self) -> Path:
         """Folder with the face-crop zips and their 'done' CSVs."""
         return self.output_dir / "crops"
+
+    @property
+    def local_crops_dir(self) -> Path:
+        """Unzipped crops on local disk, used for training."""
+        return self.local_root / "crops"
