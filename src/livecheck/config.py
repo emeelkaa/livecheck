@@ -1,0 +1,71 @@
+"""All constants and paths for LiveCheck."""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+# Reproducibility
+SEED = 42
+
+# Subject-wise split
+SPLIT_FRACTIONS: dict[str, float] = {"train": 0.70, "val": 0.15, "test": 0.15}
+
+# Balanced subset size, all splits together
+TARGET_LIVE = 12_000
+TARGET_PER_SPOOF_TYPE = 1_200
+
+# Face crops
+BOX_REFERENCE_SIZE = 224  # CelebA-Spoof boxes are given on a 224x224 version of each image
+CROP_SCALE = 1.5          # crop side = 1.5 x the longer side of the face box
+CROP_SIZE = 224           # output crop size in pixels
+JPEG_QUALITY = 95
+CHUNK_SIZE = 2_000        # crops per output zip
+
+# Layout of the CelebA-Spoof archive
+PART_GLOB = "CelebA_Spoof.zip.*"
+ZIP_ROOT = "CelebA_Spoof"
+LABEL_DIR = f"{ZIP_ROOT}/metas/intra_test"
+LABEL_FILES = ("train_label.json", "test_label.json")
+
+# Label codes (indices 40, 41, 42 of each label vector)
+SPOOF_TYPES: dict[int, str] = {
+    0: "live",
+    1: "photo",
+    2: "poster",
+    3: "a4",
+    4: "face_mask",
+    5: "upper_body_mask",
+    6: "region_mask",
+    7: "pc",
+    8: "pad",
+    9: "phone",
+    10: "3d_mask",
+}
+ILLUMINATION: dict[int, str] = {0: "live", 1: "normal", 2: "strong", 3: "back", 4: "dark"}
+ENVIRONMENT: dict[int, str] = {0: "live", 1: "indoor", 2: "outdoor"}
+
+
+@dataclass(frozen=True)
+class ProjectPaths:
+    """Paths on Google Drive, as mounted in Colab."""
+
+    drive_root: Path = Path("/content/drive/MyDrive")
+
+    @property
+    def dataset_parts_dir(self) -> Path:
+        """Shortcut folder with the 74 CelebA-Spoof zip parts."""
+        return self.drive_root / "CelebA-Spoof-zips"
+
+    @property
+    def output_dir(self) -> Path:
+        """Folder for everything this project produces."""
+        return self.drive_root / "livecheck"
+
+    @property
+    def splits_csv(self) -> Path:
+        """Table of the balanced subset with splits and crop paths."""
+        return self.output_dir / "splits.csv"
+
+    @property
+    def crops_zip_dir(self) -> Path:
+        """Folder with the face-crop zips and their 'done' CSVs."""
+        return self.output_dir / "crops"
