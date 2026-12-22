@@ -9,7 +9,7 @@ description = "Face liveness and verification service: anti-spoofing CNN, OpenCV
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Emil Kim" }]
-dependencies = ["numpy", "pandas", "pillow", "tqdm"]
+dependencies = ["numpy", "pandas", "pillow", "tqdm", "opencv-python-headless"]
 
 [project.optional-dependencies]
 train = ["torch", "torchvision", "scikit-learn", "matplotlib", "tqdm"]

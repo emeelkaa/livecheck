@@ -31,6 +31,15 @@ EPOCHS = 10
 LEARNING_RATE = 1e-4  # AdamW, cosine decay to zero over EPOCHS
 WEIGHT_DECAY = 1e-4
 
+# Quality gate (applied to the largest detected face)
+FACE_DETECTOR_MODEL = "face_detection_yunet_2023mar.onnx"  # OpenCV Zoo YuNet face detector
+FACE_DETECTOR_SCORE = 0.8  # minimum detector confidence for a face
+QUALITY_REGION_SIZE = 224  # face region is resized to this side before measuring sharpness
+MIN_FACE_SIZE = 80  # pixels, shorter side of the face box
+MIN_SHARPNESS = 50.0  # variance of the Laplacian on the resized face region
+MIN_BRIGHTNESS = 40.0  # mean grey level of the face region, 0-255
+MAX_BRIGHTNESS = 220.0
+
 # Layout of the CelebA-Spoof archive
 PART_GLOB = "CelebA_Spoof.zip.*"
 ZIP_ROOT = "CelebA_Spoof"
