@@ -36,9 +36,9 @@ FACE_DETECTOR_MODEL = "face_detection_yunet_2023mar.onnx"  # OpenCV Zoo YuNet fa
 FACE_DETECTOR_SCORE = 0.8  # minimum detector confidence for a face
 QUALITY_REGION_SIZE = 224  # face region is resized to this side before measuring sharpness
 MIN_FACE_SIZE = 80  # pixels, shorter side of the face box
-MIN_SHARPNESS = 50.0  # variance of the Laplacian on the resized face region
-MIN_BRIGHTNESS = 40.0  # mean grey level of the face region, 0-255
-MAX_BRIGHTNESS = 220.0
+MIN_SHARPNESS = 20.0  # 1st percentile of live training crops (notebooks/04_quality)
+MIN_BRIGHTNESS = 57.0  # 0.5th percentile of live training crops, mean grey level 0-255
+MAX_BRIGHTNESS = 190.0  # 99.5th percentile of live training crops
 
 # Layout of the CelebA-Spoof archive
 PART_GLOB = "CelebA_Spoof.zip.*"
