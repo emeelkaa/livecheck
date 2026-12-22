@@ -83,6 +83,13 @@ def build_loaders(
     return loaders
 
 
+def load_model(model_name: str, weights_path: Path, device: torch.device) -> nn.Module:
+    """Rebuild a model and load trained weights (e.g. best.pt), ready for inference."""
+    model = build_model(model_name, pretrained=False)
+    model.load_state_dict(torch.load(weights_path, map_location=device))
+    return model.to(device).eval()
+
+
 def count_parameters(model: nn.Module) -> int:
     """Number of trainable parameters."""
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
@@ -217,3 +224,19 @@ def fit(
         )
 
     return pd.DataFrame(history)
+
+
+def score_split(
+    model: nn.Module,
+    subset: pd.DataFrame,
+    crops_dir: Path,
+    split: str,
+    device: torch.device,
+    batch_size: int = config.BATCH_SIZE,
+    num_workers: int = config.NUM_WORKERS,
+) -> pd.DataFrame:
+    """Rows of one split with a 'score' column added (spoof probability)."""
+    table = subset[subset["split"] == split].reset_index(drop=True)
+    dataset = CropDataset(table, crops_dir, build_transforms(train=False))
+    loader = DataLoader(dataset, batch_size=batch_size, shuffle=False, num_workers=num_workers)
+    return table.assign(score=predict(model, loader, device))

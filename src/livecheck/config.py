@@ -91,3 +91,8 @@ class ProjectPaths:
     def runs_dir(self) -> Path:
         """One folder per training run (checkpoints and history), kept on Drive so runs survive resets."""
         return self.output_dir / "runs"
+
+    @property
+    def results_dir(self) -> Path:
+        """Evaluation tables (CSV) for the README."""
+        return self.output_dir / "results"

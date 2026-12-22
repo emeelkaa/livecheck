@@ -10,7 +10,15 @@ torch = pytest.importorskip("torch")
 from PIL import Image  # noqa: E402
 
 from livecheck import config  # noqa: E402
-from livecheck.train import CropDataset, build_loaders, build_model, build_transforms, fit  # noqa: E402
+from livecheck.train import (  # noqa: E402
+    CropDataset,
+    build_loaders,
+    build_model,
+    build_transforms,
+    fit,
+    load_model,
+    score_split,
+)
 
 
 @pytest.mark.parametrize("name", config.MODEL_NAMES)
@@ -53,3 +61,7 @@ def test_fit_saves_checkpoints_and_resumes(tmp_path: Path) -> None:
 
     history = fit("resnet18", loaders, run_dir, epochs=2, pretrained=False, device=torch.device("cpu"))
     assert history["epoch"].tolist() == [0, 1]
+
+    model = load_model("resnet18", run_dir / "best.pt", torch.device("cpu"))
+    scored = score_split(model, pd.DataFrame(rows), crops_dir, "test", torch.device("cpu"), num_workers=0)
+    assert len(scored) == 4 and scored["score"].between(0, 1).all()
