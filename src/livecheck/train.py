@@ -81,6 +81,7 @@ def build_loaders(
             batch_size=batch_size,
             shuffle=is_train,
             num_workers=num_workers,
+            persistent_workers=num_workers > 0,  # reuse workers across epochs instead of re-forking them
             pin_memory=torch.cuda.is_available(),
             drop_last=is_train,
         )
