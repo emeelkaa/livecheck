@@ -4,6 +4,7 @@ import random
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
@@ -15,6 +16,9 @@ from torchvision import models, transforms
 from tqdm.auto import tqdm
 
 from livecheck import config, metrics
+
+if TYPE_CHECKING:  # imported only for type hints, so training works without MLflow installed
+    from livecheck.tracking import MlflowTracker
 
 
 class CropDataset(Dataset):
@@ -161,11 +165,14 @@ def fit(
     seed: int = config.SEED,
     pretrained: bool = True,
     device: torch.device | None = None,
+    tracker: "MlflowTracker | None" = None,
 ) -> pd.DataFrame:
     """Train one model, checkpointing every epoch to run_dir; resumes from run_dir/last.pt if it exists.
 
     Saves best.pt (weights with the highest validation AUC), last.pt (full state for resuming)
-    and history.csv (one row per epoch). Returns the history.
+    and history.csv (one row per epoch). With a tracker, parameters and per-epoch metrics go to MLflow
+    (a resumed run continues the same MLflow run), and best.pt and history.csv are logged as artifacts.
+    Returns the history.
     """
     device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -177,7 +184,7 @@ def fit(
     scaler = torch.amp.GradScaler(device.type, enabled=device.type == "cuda")
 
     history: list[dict] = []
-    start_epoch, best_auc = 0, -1.0
+    start_epoch, best_auc, mlflow_run_id = 0, -1.0, None
     last_path = run_dir / "last.pt"
     if last_path.exists():
         state = torch.load(last_path, map_location=device, weights_only=False)
@@ -186,7 +193,23 @@ def fit(
         scheduler.load_state_dict(state["scheduler"])
         scaler.load_state_dict(state["scaler"])
         start_epoch, best_auc, history = state["epoch"] + 1, state["best_auc"], state["history"]
+        mlflow_run_id = state.get("mlflow_run_id")
         print(f"Resuming {model_name} from epoch {start_epoch} (best val AUC so far {best_auc:.4f})")
+
+    if tracker is not None:
+        params = {
+            "model": model_name,
+            "epochs": epochs,
+            "learning_rate": learning_rate,
+            "weight_decay": weight_decay,
+            "batch_size": loaders["train"].batch_size,
+            "seed": seed,
+            "pretrained": pretrained,
+            "input_size": config.INPUT_SIZE,
+            "n_train": len(loaders["train"].dataset),
+            "n_val": len(loaders["val"].dataset),
+        }
+        mlflow_run_id = tracker.start_run(run_dir.name, params, run_id=mlflow_run_id)
 
     val_labels = np.array(loaders["val"].dataset.labels)
     for epoch in range(start_epoch, epochs):
@@ -215,15 +238,28 @@ def fit(
             "epoch": epoch,
             "best_auc": best_auc,
             "history": history,
+            "mlflow_run_id": mlflow_run_id,
         }
         _save_atomically(state, last_path)
         pd.DataFrame(history).to_csv(run_dir / "history.csv", index=False)
+        if tracker is not None:
+            tracker.log_metrics(mlflow_run_id, {k: v for k, v in row.items() if k != "epoch"}, step=epoch)
         print(
             f"{model_name} epoch {epoch + 1}/{epochs}: loss {train_loss:.4f}, "
             f"val AUC {val['auc']:.4f}, val ACER@0.5 {val['acer']:.4f}, {row['seconds']:.0f}s"
         )
 
+    if tracker is not None:
+        tracker.log_artifact(mlflow_run_id, run_dir / "best.pt")
+        tracker.log_artifact(mlflow_run_id, run_dir / "history.csv")
+        tracker.end_run(mlflow_run_id)
     return pd.DataFrame(history)
+
+
+def read_mlflow_run_id(run_dir: Path) -> str | None:
+    """The MLflow run ID stored in a run's last.pt, if it was trained with a tracker."""
+    state = torch.load(run_dir / "last.pt", map_location="cpu", weights_only=False)
+    return state.get("mlflow_run_id")
 
 
 def score_split(

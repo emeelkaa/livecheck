@@ -30,6 +30,7 @@ NUM_WORKERS = 2  # Colab gives 2 CPU cores
 EPOCHS = 10
 LEARNING_RATE = 1e-4  # AdamW, cosine decay to zero over EPOCHS
 WEIGHT_DECAY = 1e-4
+MLFLOW_EXPERIMENT = "livecheck-liveness"
 
 # Quality gate (applied to the largest detected face)
 FACE_DETECTOR_MODEL = "face_detection_yunet_2023mar.onnx"  # OpenCV Zoo YuNet face detector
@@ -105,3 +106,18 @@ class ProjectPaths:
     def results_dir(self) -> Path:
         """Evaluation tables (CSV) for the README."""
         return self.output_dir / "results"
+
+    @property
+    def mlflow_local_db(self) -> Path:
+        """MLflow's SQLite database on local disk (SQLite is unreliable on Drive's network drive)."""
+        return self.local_root / "mlflow" / "mlflow.db"
+
+    @property
+    def mlflow_backup_db(self) -> Path:
+        """Copy of the MLflow database on Drive, refreshed after every write."""
+        return self.output_dir / "mlflow" / "mlflow.db"
+
+    @property
+    def mlflow_artifacts_dir(self) -> Path:
+        """MLflow artifacts (checkpoints, tables), written straight to Drive."""
+        return self.output_dir / "mlflow" / "artifacts"

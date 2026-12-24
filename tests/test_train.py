@@ -17,6 +17,7 @@ from livecheck.train import (  # noqa: E402
     build_transforms,
     fit,
     load_model,
+    read_mlflow_run_id,
     score_split,
 )
 
@@ -65,3 +66,28 @@ def test_fit_saves_checkpoints_and_resumes(tmp_path: Path) -> None:
     model = load_model("resnet18", run_dir / "best.pt", torch.device("cpu"))
     scored = score_split(model, pd.DataFrame(rows), crops_dir, "test", torch.device("cpu"), num_workers=0)
     assert len(scored) == 4 and scored["score"].between(0, 1).all()
+
+
+def test_fit_logs_to_mlflow_and_resumes_the_same_run(tmp_path: Path) -> None:
+    pytest.importorskip("mlflow")
+    from livecheck.tracking import MlflowTracker
+
+    crops_dir = tmp_path / "crops"
+    crops_dir.mkdir()
+    rows = []
+    for split in ("train", "val", "test"):
+        for i in range(4):
+            name = f"{split}_{i}.jpg"
+            Image.new("RGB", (32, 32), color=(i * 60, 80, 60)).save(crops_dir / name)
+            rows.append({"crop_path": name, "split": split, "is_spoof": i % 2})
+    loaders = build_loaders(pd.DataFrame(rows), crops_dir, batch_size=2, num_workers=0)
+    tracker = MlflowTracker("test", tmp_path / "mlflow.db", tmp_path / "artifacts")
+    run_dir = tmp_path / "run"
+
+    fit("resnet18", loaders, run_dir, epochs=1, pretrained=False, device=torch.device("cpu"), tracker=tracker)
+    run_id = read_mlflow_run_id(run_dir)
+    fit("resnet18", loaders, run_dir, epochs=2, pretrained=False, device=torch.device("cpu"), tracker=tracker)
+
+    assert read_mlflow_run_id(run_dir) == run_id
+    assert len(tracker.client.get_metric_history(run_id, "val_auc")) == 2
+    assert {a.path for a in tracker.client.list_artifacts(run_id)} == {"best.pt", "history.csv"}
