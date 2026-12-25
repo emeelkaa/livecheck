@@ -11,8 +11,11 @@ from livecheck.metrics import (
     eer_threshold,
     error_rates_by_group,
     evaluate_split,
+    false_match_rate,
+    false_non_match_rate,
     roc_auc,
     summarize,
+    threshold_at_fmr,
     wilson_interval,
 )
 
@@ -81,3 +84,16 @@ def test_evaluate_split_reports_worst_attack() -> None:
     result = evaluate_split(_example_table(), threshold=0.5)
     assert result["worst_attack"] == "photo"
     assert result["apcer_max"] == 0.5
+
+
+def test_false_match_and_non_match_rates() -> None:
+    assert false_match_rate(np.array([0.1, 0.2, 0.5, 0.9]), threshold=0.5) == 0.5
+    assert false_non_match_rate(np.array([0.3, 0.6, 0.8, 0.9]), threshold=0.5) == 0.25
+
+
+def test_threshold_at_fmr_keeps_false_matches_within_target() -> None:
+    impostors = np.random.default_rng(0).normal(size=10_000)
+    for target in (0.1, 0.01, 0.001):
+        threshold = threshold_at_fmr(impostors, target)
+        assert false_match_rate(impostors, threshold) <= target
+        assert false_match_rate(impostors, threshold - 1e-3) > target - 1e-4

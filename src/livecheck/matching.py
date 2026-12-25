@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 from livecheck import config
+from livecheck.quality import YuNetDetector
 
 
 def normalize(vector: np.ndarray) -> np.ndarray:
@@ -37,6 +38,36 @@ class SFaceEmbedder:
         """Embedding of one face: image is BGR, face is one row of YuNetDetector.detect_faces()."""
         aligned = self.recognizer.alignCrop(image, face)
         return normalize(self.recognizer.feature(aligned))
+
+def embed_largest_face(image: np.ndarray, detector: YuNetDetector, embedder: SFaceEmbedder) -> np.ndarray | None:
+    """Embedding of the largest face in a BGR image, or None if no face is found."""
+    faces = detector.detect_faces(image)
+    if len(faces) == 0:
+        return None
+    largest = faces[np.argmax(faces[:, 2] * faces[:, 3])]
+    return embedder.embed(image, largest)
+
+
+def verification_pairs(subjects: np.ndarray, impostors_per_genuine: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
+    """Index pairs for a verification test: one same-person pair per subject with 2+ images (its first two),
+    and random different-person pairs (impostors_per_genuine for every same-person pair)."""
+    first_index: dict[int, int] = {}
+    genuine = []
+    for i, subject in enumerate(subjects):
+        if subject not in first_index:
+            first_index[subject] = i
+        elif first_index[subject] >= 0:
+            genuine.append((first_index[subject], i))
+            first_index[subject] = -1  # one pair per subject
+
+    rng = np.random.default_rng(seed)
+    n_impostors = len(genuine) * impostors_per_genuine
+    impostors: list[tuple[int, int]] = []
+    while len(impostors) < n_impostors:
+        a, b = rng.integers(0, len(subjects), size=(2, n_impostors))
+        different = subjects[a] != subjects[b]
+        impostors.extend(zip(a[different].tolist(), b[different].tolist(), strict=True))
+    return np.array(genuine, dtype=int).reshape(-1, 2), np.array(impostors[:n_impostors], dtype=int).reshape(-1, 2)
 
 
 class FaceGallery:

@@ -105,3 +105,23 @@ def evaluate_split(table: pd.DataFrame, threshold: float) -> dict[str, float | s
         "apcer_max": float(by_type["rate"].iloc[0]),
         "worst_attack": str(by_type["spoof_type"].iloc[0]),
     }
+
+
+# ---------------------------------------------------------------- face verification (same person or not)
+
+
+def false_match_rate(impostor_scores: np.ndarray, threshold: float) -> float:
+    """Share of different-person pairs wrongly accepted as the same person (score >= threshold)."""
+    return float(np.mean(np.asarray(impostor_scores) >= threshold))
+
+
+def false_non_match_rate(genuine_scores: np.ndarray, threshold: float) -> float:
+    """Share of same-person pairs wrongly rejected (score < threshold)."""
+    return float(np.mean(np.asarray(genuine_scores) < threshold))
+
+
+def threshold_at_fmr(impostor_scores: np.ndarray, target_fmr: float) -> float:
+    """Lowest threshold whose false match rate is at most target_fmr."""
+    descending = np.sort(np.asarray(impostor_scores, dtype=np.float64))[::-1]
+    allowed = int(np.floor(target_fmr * len(descending)))
+    return float(np.nextafter(descending[allowed], np.inf))

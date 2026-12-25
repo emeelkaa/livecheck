@@ -6,7 +6,14 @@ import numpy as np
 import pytest
 
 from livecheck import config
-from livecheck.matching import SFaceEmbedder, cosine_similarity, is_match, normalize
+from livecheck.matching import (
+    SFaceEmbedder,
+    cosine_similarity,
+    embed_largest_face,
+    is_match,
+    normalize,
+    verification_pairs,
+)
 from livecheck.quality import YuNetDetector
 
 MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
@@ -72,3 +79,18 @@ def test_yunet_finds_no_face_in_a_blank_image() -> None:
 def test_embedder_reports_missing_model_file(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         SFaceEmbedder(tmp_path / "missing.onnx")
+
+
+def test_verification_pairs_are_correctly_labelled() -> None:
+    subjects = np.array([1, 2, 1, 3, 2, 1, 4])
+    genuine, impostors = verification_pairs(subjects, impostors_per_genuine=5, seed=0)
+    assert genuine.tolist() == [[0, 2], [1, 4]]  # one pair per subject with 2+ images
+    assert len(impostors) == 10
+    assert all(subjects[a] != subjects[b] for a, b in impostors)
+
+
+@needs_sface
+@needs_yunet
+def test_embed_largest_face_returns_none_without_a_face() -> None:
+    blank = np.zeros((240, 320, 3), np.uint8)
+    assert embed_largest_face(blank, YuNetDetector(YUNET_PATH), SFaceEmbedder(SFACE_PATH)) is None

@@ -45,6 +45,8 @@ MAX_BRIGHTNESS = 190.0  # 99.5th percentile of live training crops
 FACE_EMBEDDER_MODEL = "face_recognition_sface_2021dec.onnx"  # OpenCV Zoo SFace, Apache-2.0
 EMBEDDING_DIM = 128
 MATCH_THRESHOLD = 0.363  # cosine similarity; OpenCV's published SFace threshold (99.60% on LFW)
+IMPOSTORS_PER_GENUINE = 10  # verification check: random different-person pairs per same-person pair
+TARGET_FMR = 0.001  # KYC-style operating point: at most 1 false match in 1,000 impostor attempts
 
 # Layout of the CelebA-Spoof archive
 PART_GLOB = "CelebA_Spoof.zip.*"
