@@ -37,13 +37,17 @@ class YuNetDetector:
             raise FileNotFoundError(f"Face detector model not found: {model_path}")
         self.detector = cv2.FaceDetectorYN.create(str(model_path), "", (320, 320), score_threshold)
 
-    def __call__(self, image: np.ndarray) -> list[Box]:
+    def detect_faces(self, image: np.ndarray) -> np.ndarray:
+        """Raw YuNet output: one row per face (x, y, w, h, 5 landmark points, score), shape (n_faces, 15)."""
         height, width = image.shape[:2]
         self.detector.setInputSize((width, height))
         _, faces = self.detector.detect(image)
         if faces is None:
-            return []
-        return [tuple(int(v) for v in face[:4]) for face in faces]
+            return np.zeros((0, 15), dtype=np.float32)
+        return faces
+
+    def __call__(self, image: np.ndarray) -> list[Box]:
+        return [tuple(int(v) for v in face[:4]) for face in self.detect_faces(image)]
 
 
 def decode_image(data: bytes) -> np.ndarray:

@@ -41,6 +41,11 @@ MIN_SHARPNESS = 20.0  # 1st percentile of live training crops (notebooks/04_qual
 MIN_BRIGHTNESS = 57.0  # 0.5th percentile of live training crops, mean grey level 0-255
 MAX_BRIGHTNESS = 190.0  # 99.5th percentile of live training crops
 
+# Face matching
+FACE_EMBEDDER_MODEL = "face_recognition_sface_2021dec.onnx"  # OpenCV Zoo SFace, Apache-2.0
+EMBEDDING_DIM = 128
+MATCH_THRESHOLD = 0.363  # cosine similarity; OpenCV's published SFace threshold (99.60% on LFW)
+
 # Layout of the CelebA-Spoof archive
 PART_GLOB = "CelebA_Spoof.zip.*"
 ZIP_ROOT = "CelebA_Spoof"

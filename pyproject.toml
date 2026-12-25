@@ -13,7 +13,7 @@ dependencies = ["numpy", "pandas", "pillow", "tqdm", "opencv-python-headless"]
 
 [project.optional-dependencies]
 train = ["torch", "torchvision", "matplotlib", "mlflow"]
-service = ["fastapi", "uvicorn[standard]", "python-multipart", "pydantic>=2", "onnxruntime", "opencv-python-headless"]
+service = ["fastapi", "uvicorn[standard]", "python-multipart", "pydantic>=2", "onnxruntime", "faiss-cpu"]
 dev = ["pytest", "ruff", "httpx"]
 
 [tool.setuptools.packages.find]
