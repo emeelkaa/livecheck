@@ -11,16 +11,22 @@ AXIS_TICKS = [1e-5, 1e-3, 0.1, 0.5, 0.9, 0.999, 0.99999]
 def misclassified(table: pd.DataFrame, threshold: float) -> pd.DataFrame:
     """Wrong decisions at a threshold: missed spoofs (accepted as live) and rejected live faces.
 
-    Expects 'is_spoof' and 'score' columns. Adds 'error' and 'margin' (distance from the threshold);
-    the most confident mistakes come first.
+    Expects 'is_spoof' and 'score' columns. Adds 'error' and 'margin' (distance from the threshold in
+    log-odds); the most confident mistakes come first.
     """
     is_spoof = table["is_spoof"] == 1
     missed_spoof = is_spoof & (table["score"] < threshold)
     rejected_live = ~is_spoof & (table["score"] >= threshold)
     errors = table[missed_spoof | rejected_live].copy()
     errors["error"] = np.where(errors["is_spoof"] == 1, "missed_spoof", "rejected_live")
-    errors["margin"] = (errors["score"] - threshold).abs()
+    errors["margin"] = (logit(errors["score"]) - logit(threshold)).abs()  # same scale as the figure's axis
     return errors.sort_values("margin", ascending=False, ignore_index=True)
+
+
+def logit(probability: float | pd.Series) -> float | pd.Series:
+    """Log-odds of a probability (clipped away from 0 and 1), so distances near 0 and near 1 are comparable."""
+    clipped = np.clip(probability, PROBABILITY_FLOOR, 1 - PROBABILITY_FLOOR)
+    return np.log(clipped / (1 - clipped))
 
 
 def plot_score_distributions(table: pd.DataFrame, threshold: float, title: str) -> plt.Figure:

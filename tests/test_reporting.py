@@ -24,8 +24,8 @@ def example_table() -> pd.DataFrame:
 
 def test_misclassified_finds_both_error_kinds_most_confident_first() -> None:
     errors = misclassified(example_table(), threshold=0.05)
-    assert errors["error"].tolist() == ["rejected_live", "missed_spoof", "missed_spoof"]
-    assert errors["score"].tolist() == [0.9, 0.0, 0.01]
+    assert errors["error"].tolist() == ["missed_spoof", "rejected_live", "missed_spoof"]
+    assert errors["score"].tolist() == [0.0, 0.9, 0.01]
 
 
 def test_plot_has_one_row_per_group_with_live_first() -> None:
