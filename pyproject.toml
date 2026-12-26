@@ -13,8 +13,8 @@ dependencies = ["numpy", "pandas", "pillow", "tqdm", "opencv-python-headless"]
 
 [project.optional-dependencies]
 train = ["torch", "torchvision", "matplotlib", "mlflow", "onnx", "onnxscript", "onnxruntime"]
-service = ["fastapi", "uvicorn[standard]", "python-multipart", "pydantic>=2", "onnxruntime", "faiss-cpu"]
-dev = ["pytest", "ruff", "httpx"]
+service = ["fastapi", "uvicorn[standard]", "python-multipart", "pydantic>=2", "onnxruntime"]
+dev = ["pytest", "ruff", "httpx", "faiss-cpu"]  # faiss: gallery search, used in notebooks and tests
 
 [tool.setuptools.packages.find]
 where = ["src"]

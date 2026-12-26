@@ -1,12 +1,9 @@
 # Exact versions for the service image (the same versions that passed the tests and served real selfies on macOS).
-# Pinning keeps serving identical to what was tested.
+# Pinning keeps serving identical to what was tested. Only what serving imports: no pandas, tqdm, FAISS or PyTorch.
 numpy==2.5.5
-pandas==3.1.2
 pillow==13.0.0
-tqdm==4.70.2
 opencv-python-headless==5.1.0.95
 onnxruntime==1.23.2
-faiss-cpu==1.16.1
 fastapi==0.168.5
 starlette==1.11.2
 pydantic==2.14.4

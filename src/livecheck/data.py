@@ -14,9 +14,7 @@ from PIL import Image
 from tqdm.auto import tqdm
 
 from livecheck import config
-
-Box = tuple[int, int, int, int]  # x, y, width, height in pixels
-
+from livecheck.crops import Box, crop_around_box
 
 # ---------------------------------------------------------------- reading the split archive
 
@@ -138,23 +136,6 @@ def read_box(archive: zipfile.ZipFile, rel_path: str, width: int, height: int) -
     if box[2] <= 0 or box[3] <= 0:
         return None
     return box
-
-
-def crop_around_box(
-    image: Image.Image,
-    box: Box,
-    scale: float = config.CROP_SCALE,
-    size: int = config.CROP_SIZE,
-) -> Image.Image:
-    """Cut a square around the box (scale x its longer side), clipped to the image, resized to size x size."""
-    x, y, w, h = box
-    center_x, center_y = x + w / 2, y + h / 2
-    half = max(w, h) * scale / 2
-    left = max(0, int(center_x - half))
-    top = max(0, int(center_y - half))
-    right = min(image.width, int(center_x + half))
-    bottom = min(image.height, int(center_y + half))
-    return image.crop((left, top, right, bottom)).resize((size, size))
 
 
 def crop_face(archive: zipfile.ZipFile, rel_path: str) -> tuple[Image.Image, bool]:

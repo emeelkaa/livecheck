@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 from livecheck import config
-from livecheck.data import crop_around_box
+from livecheck.crops import crop_around_box
 from livecheck.matching import cosine_similarity, is_match, normalize
 from livecheck.quality import Box, QualityReport, check_quality, largest_box
 
