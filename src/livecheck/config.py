@@ -61,6 +61,12 @@ ALLOWED_CONTENT_TYPES = ("image/jpeg", "image/png")
 MODELS_DIR_ENV = "LIVECHECK_MODELS_DIR"  # environment variable with the folder of ONNX models
 DEFAULT_MODELS_DIR = "models"
 
+# Latency benchmark
+BENCHMARK_WARMUP = 10  # untimed runs first (the first runs include one-off setup work)
+BENCHMARK_RUNS = 100  # timed runs per setting
+BENCHMARK_THREADS = 2  # same CPU thread count for PyTorch and ONNX Runtime (Colab's CPU has 2 cores)
+BENCHMARK_BATCH_SIZES = (1, 8)
+
 # Layout of the CelebA-Spoof archive
 PART_GLOB = "CelebA_Spoof.zip.*"
 ZIP_ROOT = "CelebA_Spoof"
