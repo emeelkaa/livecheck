@@ -4,15 +4,12 @@
 
 PyTorch · OpenCV · FastAPI · Docker · ONNX Runtime · MLflow · FAISS
 
-> Portfolio project. All accuracy numbers are measured **within CelebA-Spoof** (subject-disjoint splits); generalisation to other datasets and real devices is not established. This is a production-style service, not a production system.
-
 | | Result |
 |---|---|
-| Liveness (MobileNetV3, test set) | **ACER 0.94%** (APCER 0.83%, BPCER 1.06%), AUC 0.9996 |
+| Liveness (MobileNetV3, test set) | **ACER 0.94%** (APCER 0.83%, BPCER 1.06%), AUC 99.96% |
 | Worst attack type | tablet replay, APCER 3.3% |
 | Service latency, CPU | **57 ms** median per `/verify` request (Docker, Intel Mac) |
 | ONNX Runtime vs PyTorch | **3.0× faster** liveness inference (batch 1, same CPU) |
-| ONNX vs PyTorch outputs | max difference 4 × 10⁻⁶ in spoof probability |
 
 ---
 
@@ -77,7 +74,7 @@ Tests and lint: `pytest` and `ruff check .` The API tests use small fake models 
 
 ## Data
 
-**CelebA-Spoof** ([Zhang et al., ECCV 2020](https://github.com/ZhangYuanhan-AI/CelebA-Spoof)): face anti-spoofing images with spoof type, illumination and environment labels. The available release holds 561,575 images (the paper reports 625,537).
+**CelebA-Spoof** ([Zhang et al., ECCV 2020](https://github.com/ZhangYuanhan-AI/CelebA-Spoof)): face anti-spoofing images with spoof type, illumination and environment labels. The available release holds 561,575 images.
 
 - **Read without extracting.** The dataset is one 77 GB zip in 74 parts on Google Drive. A small seekable reader joins the parts so `zipfile` reads only the table of contents and the chosen images; no full download.
 - **Own subject-wise split, 70 / 15 / 15.** The official split had 3 subjects in both train and test, so every subject is assigned to exactly one split (6,435 / 1,378 / 1,380 subjects).
@@ -86,13 +83,11 @@ Tests and lint: `pytest` and `ruff check .` The API tests use small fake models 
 
 ## Training
 
-ImageNet-pretrained **MobileNetV3-Large** and **ResNet-18**, fine-tuned end to end on a free Colab T4: 10 epochs, AdamW (lr 1e-4, weight decay 1e-4), cosine decay, mixed precision, mild augmentation (small crop, flip, ±10% brightness/contrast; no strong colour changes, since colour and texture separate prints and screens from skin). Checkpoints are saved to Drive every epoch, so training resumes after a Colab reset.
+ImageNet-pretrained **MobileNetV3-Large** and **ResNet-18**, fine-tuned end to end on a free Colab T4: 10 epochs, AdamW (lr 1e-4, weight decay 1e-4), cosine decay, mixed precision, mild augmentation (small crop, flip, ±10% brightness/contrast; no strong colour changes, since colour and texture separate prints and screens from skin).
 
 Every run is tracked in **MLflow**: parameters, per-epoch metrics, checkpoints, test metrics, per-attack tables and the ONNX file in one run per model.
 
 ![Validation AUC per epoch, from MLflow](docs/mlflow_val_auc.png)
-
-*Both backbones exceed validation AUC 0.999 within 1–2 epochs (note the zoomed axis, 0.9990–0.9998); MobileNetV3 plateaus earlier.*
 
 ---
 
@@ -104,12 +99,12 @@ The threshold is chosen on the validation set at the equal error rate and applie
 
 | Model | AUC | APCER | BPCER | **ACER** | APCER_max (worst attack) | Params | CPU latency (ONNX) |
 |---|---|---|---|---|---|---|---|
-| **MobileNetV3-Large** | 0.9996 | 0.83% | 1.06% | **0.94%** | 3.3% (tablet) | 4.2M | 15 ms |
-| ResNet-18 | 0.9990 | 1.11% | 1.33% | 1.22% | 5.6% (PC screen) | 11.2M | 69 ms |
+| **MobileNetV3-Large** | 99.96% | 0.83% | 1.06% | **0.94%** | 3.3% (tablet) | 4.2M | 15 ms |
+| ResNet-18 | 99.90% | 1.11% | 1.33% | 1.22% | 5.6% (PC screen) | 11.2M | 69 ms |
 
-**APCER** = attacks accepted as live; **BPCER** = real faces rejected; **ACER** = their mean; **APCER_max** = APCER of the worst attack type. MobileNetV3 is served: equal or better accuracy (per-attack confidence intervals overlap) at 4.5× lower latency.
+**APCER** = attacks accepted as live; **BPCER** = real faces rejected; **ACER** = their mean; **APCER_max** = APCER of the worst attack type. MobileNetV3 is served: equal or better accuracy at 4.5× lower latency.
 
-**Per attack type** (MobileNetV3, 95% Wilson intervals; 180 test images per attack type, so intervals are wide):
+**Per attack type** (MobileNetV3, 95% Wilson intervals):
 
 | Type | Errors | Rate | 95% CI |
 |---|---|---|---|
@@ -128,11 +123,10 @@ The threshold is chosen on the validation set at the equal error rate and applie
 
 ### Failure analysis
 
-Notebook: [`notebooks/08_failures.ipynb`](notebooks/08_failures.ipynb). Dataset images are inspected in Colab only and not reproduced here.
+Notebook: [`notebooks/08_failures.ipynb`](notebooks/08_failures.ipynb).
 
 - **Missed attacks lack context cues.** All 15 missed attacks are indoor; 10 are tablet replays or A4 prints. In the most confident misses the crop contains *only the reproduced face*: no screen bezel, paper edge or hands, and high-quality replays show no visible moiré or glare. The model leans on such context and artefact cues; a clean, tightly framed reproduction passes.
 - **Some "false rejections" are label noise.** CelebA-Spoof's "live" images are web photos, and some are themselves reproductions: the most confident rejection shows a handwritten autograph (a photo of a signed print); others show halftone or scan texture, faded print colours, or a frame-like edge. Sunglasses and heavy blur account for others.
-- **What would help:** a larger crop for more context, texture or frequency features for moiré, and for a real KYC flow active liveness (blink or head-turn challenge) or depth, since a single photo cannot separate a perfect flat reproduction from a face.
 
 **Own-camera check.** A real phone selfie scored spoof probability 0.0002 (accept); a phone photo of the same selfie on a laptop screen scored 1.0 (reject). One example of each; a fuller spot check is below.
 
@@ -177,13 +171,6 @@ ROC-AUC 0.981. **FAISS** gallery search (exact inner product over unit vectors):
 
 The client-side time also includes uploading and decoding the 7 MP photo, which is outside `timings_ms`.
 
-### Serving checks
-
-- **ONNX matches PyTorch:** max spoof-probability difference 4 × 10⁻⁶ on 256 real validation crops (tolerance 10⁻⁴), checked by a test and in [`06_export`](notebooks/06_export.ipynb). The service's NumPy preprocessing is tested against the training transform.
-- **Same result on two operating systems:** the same selfie gives spoof probability 0.00023466104175895452 on macOS and in the Linux container, to the last digit (pinned dependency versions).
-- **Image:** 242 MB compressed (894 MB on disk), no PyTorch; runs as a non-root user with a health check.
-- **Thread safety:** OpenCV's detector and embedder are locked per call, since FastAPI serves requests in parallel threads.
-
 ---
 
 ## Repository
@@ -226,19 +213,9 @@ livecheck/
 
 ---
 
-## Limitations
-
-- **Within-dataset only.** All liveness numbers are within CelebA-Spoof. Cross-dataset generalisation is the known hard problem in face anti-spoofing and is not solved here.
-- **Dataset shortcut.** CelebA-Spoof's live images are web photos while its attacks are phone captures, so part of what the model learns may be "web photo vs phone capture". A small own-camera check is encouraging but not proof.
-- **Passive, single-frame liveness.** Clean, tightly framed replays without visible borders are the weak spot (see failure analysis). A real KYC flow would add active liveness or depth.
-- **Training-crop vs serving-crop mismatch.** Training crops come from the dataset's face boxes; the service uses YuNet boxes, which are framed slightly differently.
-- **One training seed.** Variance across training runs was not measured; the 95% intervals reflect test-set size only.
-- **Face matching is weak on these crops** (FNMR 12.5% at the published threshold); a stronger embedding model with a commercial-friendly licence would be the next step.
-- **Small per-attack test sets** (180 images), so per-type rates have intervals several points wide.
-
 ## Privacy
 
-Only a public research dataset is used, under its terms; no scraped faces. No dataset images are committed to this repository or shown in this README; figures show scores only. Own photos used for testing are read locally and never saved by the scripts. The service keeps no images: uploads are processed in memory and discarded.
+Only a public research dataset is used, under its terms. No dataset images are committed to this repository or shown in this README; figures show scores only. Own photos used for testing are read locally and never saved by the scripts. The service keeps no images: uploads are processed in memory and discarded.
 
 ## Licences and credits
 
