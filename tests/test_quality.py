@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from livecheck import config
-from livecheck.quality import Box, YuNetDetector, check_quality, decode_image
+from livecheck.quality import Box, YuNetDetector, check_quality, decode_image, rescale_faces
 
 FACE: Box = (100, 100, 200, 200)
 
@@ -68,3 +68,11 @@ def test_decode_image_round_trip_and_rejects_garbage() -> None:
 def test_yunet_detector_reports_missing_model_file(tmp_path) -> None:
     with pytest.raises(FileNotFoundError):
         YuNetDetector(tmp_path / "missing.onnx")
+
+
+def test_rescale_faces_maps_coordinates_back_and_keeps_the_score() -> None:
+    row = np.array([[10, 20, 30, 40, *range(10), 0.9]], dtype=np.float32)
+    back = rescale_faces(row, scale=0.25)
+    assert back[0, :4].tolist() == [40, 80, 120, 160]
+    assert back[0, 4:14].tolist() == [4 * v for v in range(10)]
+    assert back[0, 14] == pytest.approx(0.9)

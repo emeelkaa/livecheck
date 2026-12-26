@@ -72,8 +72,9 @@ def test_sface_embedding_is_unit_length_and_repeatable() -> None:
 
 
 @needs_yunet
-def test_yunet_finds_no_face_in_a_blank_image() -> None:
-    assert YuNetDetector(YUNET_PATH).detect_faces(np.zeros((240, 320, 3), np.uint8)).shape == (0, 15)
+@pytest.mark.parametrize("shape", [(240, 320, 3), (3088, 2316, 3)])  # small image, and a phone-photo size
+def test_yunet_finds_no_face_in_a_blank_image(shape: tuple[int, int, int]) -> None:
+    assert YuNetDetector(YUNET_PATH).detect_faces(np.zeros(shape, np.uint8)).shape == (0, 15)
 
 
 def test_embedder_reports_missing_model_file(tmp_path: Path) -> None:

@@ -40,17 +40,32 @@ class YuNetDetector:
         self.lock = threading.Lock()  # the detector keeps per-call state (input size), so one call at a time
 
     def detect_faces(self, image: np.ndarray) -> np.ndarray:
-        """Raw YuNet output: one row per face (x, y, w, h, 5 landmark points, score), shape (n_faces, 15)."""
+        """Raw YuNet output: one row per face (x, y, w, h, 5 landmark points, score), shape (n_faces, 15).
+
+        Large photos are scaled down for detection (YuNet misses very large faces, e.g. in phone selfies);
+        the returned coordinates are always in the original image.
+        """
         height, width = image.shape[:2]
+        scale = min(1.0, config.DETECTION_MAX_SIDE / max(height, width))
+        small = image
+        if scale < 1.0:
+            small = cv2.resize(image, (round(width * scale), round(height * scale)), interpolation=cv2.INTER_AREA)
         with self.lock:
-            self.detector.setInputSize((width, height))
-            _, faces = self.detector.detect(image)
+            self.detector.setInputSize((small.shape[1], small.shape[0]))
+            _, faces = self.detector.detect(small)
         if faces is None:
             return np.zeros((0, 15), dtype=np.float32)
-        return faces
+        return rescale_faces(faces, scale)
 
     def __call__(self, image: np.ndarray) -> list[Box]:
         return [tuple(int(v) for v in face[:4]) for face in self.detect_faces(image)]
+
+
+def rescale_faces(faces: np.ndarray, scale: float) -> np.ndarray:
+    """Map YuNet rows found on an image resized by `scale` back to the original image (the score is unchanged)."""
+    rescaled = faces.astype(np.float32).copy()
+    rescaled[:, :14] /= scale  # box (4 values) and 5 landmark points (10 values)
+    return rescaled
 
 
 def decode_image(data: bytes) -> np.ndarray:

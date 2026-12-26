@@ -41,6 +41,7 @@ ONNX_TOLERANCE = 1e-4  # max allowed difference in spoof probability between PyT
 # Quality gate (applied to the largest detected face)
 FACE_DETECTOR_MODEL = "face_detection_yunet_2023mar.onnx"  # OpenCV Zoo YuNet face detector
 FACE_DETECTOR_SCORE = 0.8  # minimum detector confidence for a face
+DETECTION_MAX_SIDE = 640  # detect on a copy no larger than this (YuNet is made for faces up to ~300 px)
 QUALITY_REGION_SIZE = 224  # face region is resized to this side before measuring sharpness
 MIN_FACE_SIZE = 80  # pixels, shorter side of the face box
 MIN_SHARPNESS = 20.0  # 1st percentile of live training crops (notebooks/04_quality)
