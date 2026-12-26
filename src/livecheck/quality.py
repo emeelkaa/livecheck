@@ -3,6 +3,7 @@
 Runs before liveness and matching, so bad photos are rejected early with a clear reason.
 """
 
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,12 +37,14 @@ class YuNetDetector:
         if not Path(model_path).exists():
             raise FileNotFoundError(f"Face detector model not found: {model_path}")
         self.detector = cv2.FaceDetectorYN.create(str(model_path), "", (320, 320), score_threshold)
+        self.lock = threading.Lock()  # the detector keeps per-call state (input size), so one call at a time
 
     def detect_faces(self, image: np.ndarray) -> np.ndarray:
         """Raw YuNet output: one row per face (x, y, w, h, 5 landmark points, score), shape (n_faces, 15)."""
         height, width = image.shape[:2]
-        self.detector.setInputSize((width, height))
-        _, faces = self.detector.detect(image)
+        with self.lock:
+            self.detector.setInputSize((width, height))
+            _, faces = self.detector.detect(image)
         if faces is None:
             return np.zeros((0, 15), dtype=np.float32)
         return faces

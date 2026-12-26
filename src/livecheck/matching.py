@@ -1,5 +1,6 @@
 """Face matching: SFace embeddings (OpenCV Zoo) compared by cosine similarity, plus a FAISS gallery search."""
 
+import threading
 from pathlib import Path
 
 import cv2
@@ -17,8 +18,8 @@ def normalize(vector: np.ndarray) -> np.ndarray:
 
 
 def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
-    """Cosine similarity of two embeddings: 1 = same direction, 0 = unrelated."""
-    return float(np.dot(normalize(a), normalize(b)))
+    """Cosine similarity of two embeddings: 1 = same direction, 0 = unrelated (clipped to [-1, 1] against rounding)."""
+    return float(np.clip(np.dot(normalize(a), normalize(b)), -1.0, 1.0))
 
 
 def is_match(score: float, threshold: float = config.MATCH_THRESHOLD) -> bool:
@@ -33,11 +34,14 @@ class SFaceEmbedder:
         if not Path(model_path).exists():
             raise FileNotFoundError(f"Face embedding model not found: {model_path}")
         self.recognizer = cv2.FaceRecognizerSF.create(str(model_path), "")
+        self.lock = threading.Lock()  # OpenCV's network is not safe to call from several threads at once
 
     def embed(self, image: np.ndarray, face: np.ndarray) -> np.ndarray:
         """Embedding of one face: image is BGR, face is one row of YuNetDetector.detect_faces()."""
-        aligned = self.recognizer.alignCrop(image, face)
-        return normalize(self.recognizer.feature(aligned))
+        with self.lock:
+            aligned = self.recognizer.alignCrop(image, face)
+            feature = self.recognizer.feature(aligned)
+        return normalize(feature)
 
 def embed_largest_face(image: np.ndarray, detector: YuNetDetector, embedder: SFaceEmbedder) -> np.ndarray | None:
     """Embedding of the largest face in a BGR image, or None if no face is found."""

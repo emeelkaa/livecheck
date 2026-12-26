@@ -54,6 +54,12 @@ MATCH_THRESHOLD = 0.363  # cosine similarity; OpenCV's published SFace threshold
 IMPOSTORS_PER_GENUINE = 10  # verification check: random different-person pairs per same-person pair
 TARGET_FMR = 0.001  # KYC-style operating point: at most 1 false match in 1,000 impostor attempts
 
+# API
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB per image
+ALLOWED_CONTENT_TYPES = ("image/jpeg", "image/png")
+MODELS_DIR_ENV = "LIVECHECK_MODELS_DIR"  # environment variable with the folder of ONNX models
+DEFAULT_MODELS_DIR = "models"
+
 # Layout of the CelebA-Spoof archive
 PART_GLOB = "CelebA_Spoof.zip.*"
 ZIP_ROOT = "CelebA_Spoof"
