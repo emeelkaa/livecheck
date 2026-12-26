@@ -1,0 +1,19 @@
+# Keep the build context small: only what the image needs is sent to Docker
+.git
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.ipynb_checkpoints
+.DS_Store
+notebooks/
+tests/
+docs/
+data/
+crops/
+mlflow/
+models/
+*.zip
+*.csv
+*.pt
+*.pth
