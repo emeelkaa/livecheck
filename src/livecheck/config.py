@@ -32,6 +32,12 @@ LEARNING_RATE = 1e-4  # AdamW, cosine decay to zero over EPOCHS
 WEIGHT_DECAY = 1e-4
 MLFLOW_EXPERIMENT = "livecheck-liveness"
 
+# Liveness model served by the API (chosen in notebooks/03_evaluate)
+LIVENESS_MODEL = "mobilenet_v3_large"
+LIVENESS_ONNX = "liveness_mobilenet_v3_large.onnx"
+LIVENESS_THRESHOLD = 0.0362  # spoof probability; equal error rate point on the validation set
+ONNX_TOLERANCE = 1e-4  # max allowed difference in spoof probability between PyTorch and ONNX Runtime
+
 # Quality gate (applied to the largest detected face)
 FACE_DETECTOR_MODEL = "face_detection_yunet_2023mar.onnx"  # OpenCV Zoo YuNet face detector
 FACE_DETECTOR_SCORE = 0.8  # minimum detector confidence for a face
@@ -128,3 +134,8 @@ class ProjectPaths:
     def mlflow_artifacts_dir(self) -> Path:
         """MLflow artifacts (checkpoints, tables), written straight to Drive."""
         return self.output_dir / "mlflow" / "artifacts"
+
+    @property
+    def models_dir(self) -> Path:
+        """Exported models (ONNX) for the service."""
+        return self.output_dir / "models"
