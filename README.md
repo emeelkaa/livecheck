@@ -188,7 +188,7 @@ livecheck/
 │   ├── pipeline.py     quality → liveness → match → decision
 │   ├── export.py       ONNX export + equivalence check
 │   ├── benchmark.py    latency measurement
-│   ├── reporting.py    failure lists and score figures
+│   └── reporting.py    failure lists and score figures
 ├── service/            FastAPI app (main.py) and Pydantic schemas
 ├── notebooks/          01_data → 08_failures (Colab; logic lives in src/)
 ├── scripts/            model download (with checksums), API benchmark
