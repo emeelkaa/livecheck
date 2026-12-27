@@ -6,10 +6,10 @@ PyTorch · OpenCV · FastAPI · Docker · ONNX Runtime · MLflow · FAISS
 
 | | Result |
 |---|---|
-| Liveness (MobileNetV3, test set) | **ACER 0.94%** (APCER 0.83%, BPCER 1.06%), AUC 99.96% |
-| Worst attack type | tablet replay, APCER 3.33% |
-| Service latency, CPU | **57 ms** median per `/verify` request (Docker, Intel Mac) |
-| ONNX Runtime vs PyTorch | **3.0× faster** liveness inference (batch 1, same CPU) |
+| Liveness (MobileNetV3, test set) | **ACER 0.9%** (APCER 0.8%, BPCER 1.1%), AUC 99.96% |
+| Worst attack type | tablet replay, APCER 3.3% |
+| Service latency, CPU | **57.4 ms** median per `/verify` request (Docker, Intel Mac) |
+| ONNX Runtime vs PyTorch | **3.1× faster** liveness inference (batch 1, same CPU) |
 
 ---
 
@@ -95,12 +95,12 @@ Every run is tracked in **MLflow**: parameters, per-epoch metrics, checkpoints, 
 
 ### Liveness (test set, ISO/IEC 30107-3 metrics)
 
-The threshold is chosen on the validation set at the equal error rate and applied once to the test set. Spoof is the positive class. Chance level: AUC 0.5, ACER 50%.
+The threshold is chosen on the validation set at the equal error rate and applied once to the test set. Spoof is the positive class. Chance level: AUC 50.0%, ACER 50.0%.
 
 | Model | AUC | APCER | BPCER | **ACER** | APCER_max (worst attack) | Params | CPU latency (ONNX) |
 |---|---|---|---|---|---|---|---|
-| **MobileNetV3-Large** | 99.96% | 0.83% | 1.06% | **0.94%** | 3.33% (tablet) | 4.2M | 15 ms |
-| ResNet-18 | 99.90% | 1.11% | 1.33% | 1.22% | 5.56% (PC screen) | 11.2M | 69 ms |
+| **MobileNetV3-Large** | 99.96% | 0.8% | 1.1% | **0.9%** | 3.3% (tablet) | 4.2M | 15.2 ms |
+| ResNet-18 | 99.9% | 1.1% | 1.3% | 1.2% | 5.6% (PC screen) | 11.2M | 68.9 ms |
 
 **APCER** = attacks accepted as live; **BPCER** = real faces rejected; **ACER** = their mean; **APCER_max** = APCER of the worst attack type. MobileNetV3 is served: equal or better accuracy at 4.5× lower latency.
 
@@ -108,14 +108,14 @@ The threshold is chosen on the validation set at the equal error rate and applie
 
 | Type | Errors | Rate | 95% CI |
 |---|---|---|---|
-| tablet (pad) | 6 / 180 | 3.33% | 1.54–7.08% |
-| A4 print | 4 / 180 | 2.22% | 0.87–5.57% |
-| PC screen | 2 / 180 | 1.11% | 0.31–3.96% |
-| photo, phone, face mask | 1 / 180 each | 0.56% | 0.10–3.08% |
-| poster, 3D mask, region mask, upper-body mask | 0 / 180 each | 0.00% | 0.00–2.09% |
-| live (BPCER) | 19 / 1,800 | 1.06% | 0.68–1.64% |
+| tablet (pad) | 6 / 180 | 3.3% | 1.54–7.08% |
+| A4 print | 4 / 180 | 2.2% | 0.87–5.57% |
+| PC screen | 2 / 180 | 1.1% | 0.31–3.96% |
+| photo, phone, face mask | 1 / 180 each | 0.6% | 0.10–3.08% |
+| poster, 3D mask, region mask, upper-body mask | 0 / 180 each | 0.0% | 0.00–2.09% |
+| live (BPCER) | 19 / 1,800 | 1.1% | 0.68–1.64% |
 
-**Lighting and environment** (APCER on attacks): normal 0.74%, strong 1.10%, dark 1.05%, back light 0.58%; indoor 1.09%, outdoor 0 / 423. No significant difference between lighting conditions (all intervals overlap).
+**Lighting and environment** (APCER on attacks): normal 0.7%, strong 1.1%, dark 1.1%, back light 0.6%; indoor 1.1%, outdoor 0.0% (0 / 423). No significant difference between lighting conditions (all intervals overlap).
 
 ![Spoof probability per test image, by attack type](docs/score_distributions.png)
 
@@ -128,13 +128,11 @@ Notebook: [`notebooks/08_failures.ipynb`](notebooks/08_failures.ipynb).
 - **Missed attacks lack context cues.** All 15 missed attacks are indoor; 10 are tablet replays or A4 prints. In the most confident misses the crop contains *only the reproduced face*: no screen bezel, paper edge or hands, and high-quality replays show no visible moiré or glare. The model leans on such context and artefact cues; a clean, tightly framed reproduction passes.
 - **Some "false rejections" are label noise.** CelebA-Spoof's "live" images are web photos, and some are themselves reproductions: the most confident rejection shows a handwritten autograph (a photo of a signed print); others show halftone or scan texture, faded print colours, or a frame-like edge. Sunglasses and heavy blur account for others.
 
-**Own-camera check.** A real phone selfie scored spoof probability 0.0002 (accept); a phone photo of the same selfie on a laptop screen scored 1.0 (reject). One example of each; a fuller spot check is below.
-
-<!-- SPOT CHECK: paste the table from `python scripts/spot_check.py ~/Desktop/spot_check` here (Day 6). -->
+**Own-camera check.** A real phone selfie scored spoof probability 0.0002 (accept); a phone photo of the same selfie on a laptop screen scored 1.0 (reject). One example of each.
 
 ### Quality gate
 
-OpenCV only, on the largest face found by **YuNet**. Thresholds are calibrated on the live training crops so that each check rejects about 1% of real faces: sharpness (variance of the Laplacian) ≥ 20, mean brightness 57–190, and exactly one face. The minimum face size, 80 px, follows from the model input: the liveness crop is 1.5× the face, so a smaller face would need more than 1.9× upscaling to 224 px.
+OpenCV only, on the largest face found by **YuNet**. Thresholds are calibrated on the live training crops so that each check rejects about 1.0% of real faces: sharpness (variance of the Laplacian) ≥ 20, mean brightness 57–190, and exactly one face. The minimum face size, 80 px, follows from the model input: the liveness crop is 1.5× the face, so a smaller face would need more than 1.9× upscaling to 224 px.
 
 On the validation set the gate asks **3.7% of real users to retake** and already stops **12.6% of attacks** before the liveness model (mostly blurry or dark re-captures). Photos larger than 640 px are scaled down for detection, since YuNet misses very large faces such as those in close-up phone selfies; measurements and crops use the original resolution.
 
@@ -144,10 +142,10 @@ On the validation set the gate asks **3.7% of real users to retake** and already
 
 | Threshold | False match rate | False non-match rate |
 |---|---|---|
-| 0.363 (OpenCV's published value, used) | 0.15% | 12.47% |
-| 0.373 (FMR ≤ 0.10% on this data) | 0.10% | 13.38% |
+| 0.363 (OpenCV's published value, used) | 0.2% | 12.5% |
+| 0.373 (FMR ≤ 0.1% on this data) | 0.1% | 13.4% |
 
-ROC-AUC 98.10%. **FAISS** gallery search (exact inner product over unit vectors): rank-1 identification 82.69% over 3,415 people. Much weaker than SFace's 99.60% on LFW: these crops span years, makeup and pose, the face is often only about 150 px, and SFace is a small model. The published threshold is kept, because the stricter one was tuned on this same data.
+ROC-AUC 98.1%. **FAISS** gallery search (exact inner product over unit vectors): rank-1 identification 82.7% over 3,415 people. Much weaker than SFace's 99.6% on LFW: these crops span years, makeup and pose, the face is often only about 150 px, and SFace is a small model. The published threshold is kept, because the stricter one was tuned on this same data.
 
 ### Latency
 
@@ -155,10 +153,10 @@ ROC-AUC 98.10%. **FAISS** gallery search (exact inner product over unit vectors)
 
 | Model | Batch | PyTorch | ONNX Runtime | Speed-up |
 |---|---|---|---|---|
-| MobileNetV3-Large | 1 | 46.5 ms | **15.2 ms** | **3.05×** |
-| MobileNetV3-Large | 8 | 217.9 ms | 110.5 ms | 1.97× |
-| ResNet-18 | 1 | 101.2 ms | 68.9 ms | 1.47× |
-| ResNet-18 | 8 | 745.1 ms | 574.1 ms | 1.30× |
+| MobileNetV3-Large | 1 | 46.5 ms | **15.2 ms** | **3.1×** |
+| MobileNetV3-Large | 8 | 217.9 ms | 110.5 ms | 2.0× |
+| ResNet-18 | 1 | 101.2 ms | 68.9 ms | 1.5× |
+| ResNet-18 | 8 | 745.1 ms | 574.1 ms | 1.3× |
 
 **Whole service in Docker** (Intel Mac, Docker Desktop; 50 requests with a 7-megapixel selfie after warm-up; `scripts/benchmark_api.py`):
 
@@ -191,10 +189,9 @@ livecheck/
 │   ├── export.py       ONNX export + equivalence check
 │   ├── benchmark.py    latency measurement
 │   ├── reporting.py    failure lists and score figures
-│   └── spotcheck.py    own-photo spot check
 ├── service/            FastAPI app (main.py) and Pydantic schemas
 ├── notebooks/          01_data → 08_failures (Colab; logic lives in src/)
-├── scripts/            model download (with checksums), API benchmark, spot check
+├── scripts/            model download (with checksums), API benchmark
 ├── tests/              pytest
 ├── Dockerfile          two-stage, CPU only
 └── requirements-service.txt   pinned versions for the image
