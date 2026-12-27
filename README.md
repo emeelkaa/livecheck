@@ -1,13 +1,13 @@
 # LiveCheck
 
-**Face liveness and verification service for KYC-style selfie checks.** One request in, one decision out: an OpenCV quality gate, a CNN that tells real faces from presentation attacks (prints, screens, masks), and face matching against a reference photo, served as a containerised FastAPI service on ONNX Runtime.
+**Face liveness and verification service for KYC-style selfie checks.** One request in, one decision out: an OpenCV quality gate, a CNN that tells real faces from presentation attacks (prints, screens, masks), and face matching against a reference photo, served as a containerized FastAPI service on ONNX Runtime.
 
 PyTorch · OpenCV · FastAPI · Docker · ONNX Runtime · MLflow · FAISS
 
 | | Result |
 |---|---|
 | Liveness (MobileNetV3, test set) | **ACER 0.94%** (APCER 0.83%, BPCER 1.06%), AUC 99.96% |
-| Worst attack type | tablet replay, APCER 3.3% |
+| Worst attack type | tablet replay, APCER 3.33% |
 | Service latency, CPU | **57 ms** median per `/verify` request (Docker, Intel Mac) |
 | ONNX Runtime vs PyTorch | **3.0× faster** liveness inference (batch 1, same CPU) |
 
@@ -42,7 +42,7 @@ flowchart LR
 }
 ```
 
-Decisions: **retake** when the photo is unusable (no face, several faces, face too small, blurry, too dark or bright, no face in the reference photo); **reject** when a spoof is suspected or the faces don't match; **accept** otherwise. Every reason is listed.
+Decisions: **retake** when the photo is unusable (no face, several faces, blurry, too dark or bright, ...); **reject** when a spoof is suspected or the faces don't match; **accept** otherwise. Every reason is listed.
 
 Endpoints: `GET /health`, `POST /quality`, `POST /liveness`, `POST /match`, `POST /verify`. Interactive docs at `/docs`.
 
@@ -83,7 +83,7 @@ Tests and lint: `pytest` and `ruff check .` The API tests use small fake models 
 
 ## Training
 
-ImageNet-pretrained **MobileNetV3-Large** and **ResNet-18**, fine-tuned end to end on a free Colab T4: 10 epochs, AdamW (lr 1e-4, weight decay 1e-4), cosine decay, mixed precision, mild augmentation (small crop, flip, ±10% brightness/contrast; no strong colour changes, since colour and texture separate prints and screens from skin).
+ImageNet-pretrained **MobileNetV3-Large** and **ResNet-18**, fine-tuned end to end on a free Colab T4: 10 epochs, AdamW (lr 1e-4, weight decay 1e-4), cosine decay, mixed precision, mild augmentation (small crop, flip, ±10% brightness/contrast).
 
 Every run is tracked in **MLflow**: parameters, per-epoch metrics, checkpoints, test metrics, per-attack tables and the ONNX file in one run per model.
 
@@ -99,8 +99,8 @@ The threshold is chosen on the validation set at the equal error rate and applie
 
 | Model | AUC | APCER | BPCER | **ACER** | APCER_max (worst attack) | Params | CPU latency (ONNX) |
 |---|---|---|---|---|---|---|---|
-| **MobileNetV3-Large** | 99.96% | 0.83% | 1.06% | **0.94%** | 3.3% (tablet) | 4.2M | 15 ms |
-| ResNet-18 | 99.90% | 1.11% | 1.33% | 1.22% | 5.6% (PC screen) | 11.2M | 69 ms |
+| **MobileNetV3-Large** | 99.96% | 0.83% | 1.06% | **0.94%** | 3.33% (tablet) | 4.2M | 15 ms |
+| ResNet-18 | 99.90% | 1.11% | 1.33% | 1.22% | 5.56% (PC screen) | 11.2M | 69 ms |
 
 **APCER** = attacks accepted as live; **BPCER** = real faces rejected; **ACER** = their mean; **APCER_max** = APCER of the worst attack type. MobileNetV3 is served: equal or better accuracy at 4.5× lower latency.
 
@@ -108,14 +108,14 @@ The threshold is chosen on the validation set at the equal error rate and applie
 
 | Type | Errors | Rate | 95% CI |
 |---|---|---|---|
-| tablet (pad) | 6 / 180 | 3.3% | 1.5–7.1% |
-| A4 print | 4 / 180 | 2.2% | 0.9–5.6% |
-| PC screen | 2 / 180 | 1.1% | 0.3–4.0% |
-| photo, phone, face mask | 1 / 180 each | 0.6% | 0.1–3.1% |
-| poster, 3D mask, region mask, upper-body mask | 0 / 180 each | 0% | 0–2.1% |
-| live (BPCER) | 19 / 1,800 | 1.06% | 0.7–1.6% |
+| tablet (pad) | 6 / 180 | 3.33% | 1.54–7.08% |
+| A4 print | 4 / 180 | 2.22% | 0.87–5.57% |
+| PC screen | 2 / 180 | 1.11% | 0.31–3.96% |
+| photo, phone, face mask | 1 / 180 each | 0.56% | 0.10–3.08% |
+| poster, 3D mask, region mask, upper-body mask | 0 / 180 each | 0.00% | 0.00–2.09% |
+| live (BPCER) | 19 / 1,800 | 1.06% | 0.68–1.64% |
 
-**Lighting and environment** (APCER on attacks): normal 0.7%, strong 1.1%, dark 1.1%, back light 0.6%; indoor 1.1%, outdoor 0 / 423. No significant difference between lighting conditions (all intervals overlap).
+**Lighting and environment** (APCER on attacks): normal 0.74%, strong 1.10%, dark 1.05%, back light 0.58%; indoor 1.09%, outdoor 0 / 423. No significant difference between lighting conditions (all intervals overlap).
 
 ![Spoof probability per test image, by attack type](docs/score_distributions.png)
 
@@ -144,10 +144,10 @@ On the validation set the gate asks **3.7% of real users to retake** and already
 
 | Threshold | False match rate | False non-match rate |
 |---|---|---|
-| 0.363 (OpenCV's published value, used) | 0.15% | 12.5% |
-| 0.373 (FMR ≤ 0.1% on this data) | 0.10% | 13.4% |
+| 0.363 (OpenCV's published value, used) | 0.15% | 12.47% |
+| 0.373 (FMR ≤ 0.10% on this data) | 0.10% | 13.38% |
 
-ROC-AUC 0.981. **FAISS** gallery search (exact inner product over unit vectors): rank-1 identification 82.7% over 3,415 people. Much weaker than SFace's 99.6% on LFW: these crops span years, makeup and pose, the face is often only about 150 px, and SFace is a small model. The published threshold is kept, because the stricter one was tuned on this same data.
+ROC-AUC 98.10%. **FAISS** gallery search (exact inner product over unit vectors): rank-1 identification 82.69% over 3,415 people. Much weaker than SFace's 99.60% on LFW: these crops span years, makeup and pose, the face is often only about 150 px, and SFace is a small model. The published threshold is kept, because the stricter one was tuned on this same data.
 
 ### Latency
 
@@ -215,7 +215,7 @@ livecheck/
 
 ## Privacy
 
-Only a public research dataset is used, under its terms. No dataset images are committed to this repository or shown in this README; figures show scores only. Own photos used for testing are read locally and never saved by the scripts. The service keeps no images: uploads are processed in memory and discarded.
+Only a public research dataset is used, under its terms. This README shows no dataset images (its figures show scores only); the outputs of two notebooks (`01_data`, `08_failures`) include a few CelebA-Spoof sample and failure-case crops. Own photos used for testing are read locally and never saved by the scripts. The service keeps no images: uploads are processed in memory and discarded.
 
 ## Licences and credits
 
