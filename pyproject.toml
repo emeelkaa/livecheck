@@ -9,6 +9,7 @@ description = "Face liveness and verification service: anti-spoofing CNN, OpenCV
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Emil Kim" }]
+license = "MIT"
 dependencies = ["numpy", "pandas", "pillow", "tqdm", "opencv-python-headless"]
 
 [project.optional-dependencies]
